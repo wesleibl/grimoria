@@ -4194,7 +4194,7 @@ function itemCatalogoHTML(i) {
   } else {
     var jogadores = (jogs || []);
     h += '<div class="controls"><button type="button" data-itedit="' + i.id + '">Editar</button>' +
-      (jogadores.length ? '<select class="sorteio-in" data-itdarsel="' + i.id + '" aria-label="Dar a qual jogador">' + jogadores.map(function (j) { return '<option value="' + j.id + '">' + esc(j.personagem || j.nome || "Sem nome") + "</option>"; }).join("") + '</select><button type="button" class="primary" data-itdar="' + i.id + '">Dar ao jogador</button>' : '<span class="mdica">Cadastre jogadores para entregar.</span>') +
+      (jogadores.length ? '<select class="sorteio-in" data-itdarsel="' + i.id + '" aria-label="Dar a qual jogador">' + jogadores.map(function (j) { return '<option value="' + j.id + '">' + esc(j.personagem || j.nome || "Sem nome") + "</option>"; }).join("") + '</select><button type="button" class="primary" data-itdar="' + i.id + '">Dar ao jogador</button><button type="button" data-itdartodos="' + i.id + '" title="Entrega uma cópia para cada jogador cadastrado">Dar a todos</button>' : '<span class="mdica">Cadastre jogadores para entregar.</span>') +
       '<button type="button" data-itdel="' + i.id + '">' + (itDel === i.id ? "Clique de novo para excluir" : "Excluir") + "</button></div>";
   }
   return h + "</article>";
@@ -4280,6 +4280,27 @@ function acoesItens(b) {
     if (itDel !== d.itdel) { itDel = d.itdel; renderizar(); return true; }
     EST.itens = listaItens().filter(function (i) { return i.id !== d.itdel; });
     itDel = ""; itEdit = null; salvarItens(); renderizar();
+    return true;
+  }
+  if (d.itdartodos) {
+    var it2 = achaItem(d.itdartodos), todos = (jogs || []).slice(), antes2 = invJogId, ok = 0, pesados = [];
+    if (!it2 || !todos.length) return true;
+    if (!window.confirm("Entregar " + it2.nome + " a todos os " + todos.length + " jogadores?")) return true;
+    b.disabled = true;
+    var seq = Promise.resolve();
+    todos.forEach(function (j) {
+      seq = seq.then(function () {
+        var novo = invPeso(j) + (Number(it2.peso) || 0);
+        if (novo > invCapacidade(j)) { pesados.push(j.personagem || j.nome || "jogador"); return null; }
+        invJogId = j.id;
+        return invOp("add", { item: invDeTemplate(it2, 1, true) }).then(function (r) { if (r) { j.inv = r.inv; j.moedas = r.moedas; ok++; } });
+      });
+    });
+    seq.then(function () {
+      invJogId = antes2; b.disabled = false;
+      itMsg = it2.nome + " foi para " + ok + " de " + todos.length + " jogadores." + (pesados.length ? " Sem entregar por excesso de peso: " + pesados.join(", ") + "." : "");
+      var m2 = document.getElementById("itMsg"); if (m2) m2.textContent = itMsg;
+    });
     return true;
   }
   if (d.itdar) {
