@@ -1078,13 +1078,16 @@ function estiloDado(array $t): array
 }
 
 /* Id do token que pode rolar agora, ou null. Só com a imersão ativa e fora da fase de iniciativa. */
-function rolaAgora(array $campo, array $a, array $tokens): ?string
+function rolaAgora(array $campo, array $a, array $tokens, ?string $eu = null): ?string
 {
     if (empty($a['ativo']) || ($a['modo'] ?? 'grid') === 'foto') return null;
     $cb = $campo['combate'] ?? null;
     if (is_array($cb)) {
         if (($cb['fase'] ?? '') !== 'turnos') return null;
         $id = (string)(($cb['ordem'] ?? [])[$cb['turno'] ?? 0] ?? '');
+    } elseif (!empty($campo['livre']) && $eu !== null && $eu !== '') {
+        /* Dados liberados pelo mestre: cada jogador rola pelo próprio token, mesmo fora de combate. */
+        $id = $eu;
     } else {
         $id = (string)($campo['rolador'] ?? '');
     }
@@ -1096,7 +1099,7 @@ function rolaAgora(array $campo, array $a, array $tokens): ?string
 /* escolher_dado e rolar, para o jogador (só o próprio token) e para o mestre (aliados e inimigos). */
 function campoOpDado(array &$campo, string $op, array $c, array $tokens, bool $mestre, ?string $meu, int $uid): void
 {
-    $id = rolaAgora($campo, lerEstado('acao') ?? [], $tokens);
+    $id = rolaAgora($campo, lerEstado('acao') ?? [], $tokens, $mestre ? null : $meu);
     $privado = false;
     if ($mestre && ($id === null || ($tokens[$id]['tipo'] ?? '') === 'jogador')) {
         /* Sem aliado ou inimigo na vez, o mestre rola por ele mesmo. Com a imersão ativa os jogadores veem; sem ela, só o mestre. */
@@ -1160,7 +1163,7 @@ function campoOpDado(array &$campo, string $op, array $c, array $tokens, bool $m
 /* A rolagem que o espectador pode ver, e se ele pode rolar agora. Ocultos e rolagens velhas ficam de fora. */
 function rolagemPublica(array $campo, array $tokens, array $vis, ?string $euId): array
 {
-    $quem = rolaAgora($campo, lerEstado('acao') ?? [], $tokens);
+    $quem = rolaAgora($campo, lerEstado('acao') ?? [], $tokens, $euId);
     $r = $campo['rolagem'] ?? null;
     $out = null;
     $veTok = fn(array $x) => ($x['tok'] ?? '') === 'mestre' ? empty($x['priv']) : isset($vis[(string)($x['tok'] ?? '')]);
@@ -1465,6 +1468,11 @@ function campoOpMestre(string $op, array $c, int $uid = 0): array
                 $campo['rolador'] = $id === '' ? null : $id;
                 if (($campo['rolagem']['estado'] ?? '') === 'escolhido') $campo['rolagem'] = null;
                 break;
+            case 'livre':
+                /* Dados liberados: qualquer jogador rola pelo próprio token fora de combate. */
+                $campo['livre'] = !empty($c['ligado']);
+                if (($campo['rolagem']['estado'] ?? '') === 'escolhido') $campo['rolagem'] = null;
+                break;
             case 'escolher_dado':
             case 'rolar':
                 campoOpDado($campo, $op, $c, $tokens, true, null, $uid);
@@ -1475,6 +1483,7 @@ function campoOpMestre(string $op, array $c, int $uid = 0): array
                 foreach ((array)($c['remover'] ?? []) as $id) unset($campo['pos'][(string)$id], $campo['revelados'][(string)$id], $campo['acionadas'][(string)$id], $campo['efeitos'][(string)$id]);
                 $campo['combate'] = null;
                 $campo['rolador'] = null;
+                $campo['livre'] = false;
                 $campo['rolagem'] = null;
                 $campo['hist'] = [];
                 $campo['eventos'] = [];

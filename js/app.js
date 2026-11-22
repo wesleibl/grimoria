@@ -1324,6 +1324,12 @@ function posicionarSeletorDir() {
   if (!rc || !rc.width) return;
   var cx = rc.left + (destEsc.x + 0.5) * tabGeo.cw / tabGeo.W * rc.width, cy = rc.top + (destEsc.y + 0.5) * tabGeo.ch / tabGeo.H * rc.height;
   var w = el.offsetWidth || 150, h = el.offsetHeight || 170, m = 6;
+  /* No celular o seletor fica sempre no canto inferior direito, fora do caminho do dedo. */
+  if (window.matchMedia && window.matchMedia("(pointer: coarse), (max-width: 820px)").matches) {
+    el.style.left = Math.max(m, window.innerWidth - w - 10) + "px";
+    el.style.top = Math.max(m, window.innerHeight - h - 10) + "px";
+    return;
+  }
   /* O centro do seletor (✓) fica sobre a casa; o título ocupa a primeira linha, então a grade começa 22px abaixo do topo. */
   var left = Math.max(m, Math.min(window.innerWidth - w - m, cx - w / 2));
   var top = Math.max(m, Math.min(window.innerHeight - h - m, cy - h / 2 - 11));

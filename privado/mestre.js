@@ -2958,6 +2958,8 @@ function dadosMestreHTML() {
     return h + '<p class="mdica">Em combate rola quem está na vez' + (t ? ": <b>" + esc(t.nome) + "</b>. " + (t.tipo === "jogador" ? "O jogador rola na tela dele. Os dados do mestre aparecem como “Mestre”." : "Use o botão de dados no mapa (aparece só para você).") : ".") + "</p></section>";
   }
   var lista = combatentes();
+  h += '<label class="check"><input type="checkbox" data-dados-livre' + (CAMPO.livre ? " checked" : "") + '> Liberar dados para todos os jogadores</label>' +
+    '<p class="mdica">Cada jogador rola pelo próprio token, mesmo fora de combate.</p>';
   return h + '<label>Quem pode rolar<select class="sorteio-in" data-rolador><option value="">Ninguém (só você rola)</option>' + lista.map(function (x) {
     return '<option value="' + esc(x.id) + '"' + (CAMPO.rolador === x.id ? " selected" : "") + ">" + esc(x.nome) + " (" + esc(tipoRotulo(x)) + ")</option>";
   }).join("") + "</select></label>" +
@@ -3412,6 +3414,7 @@ function redesenharTokens() {
 
 function changeAcao(el) {
   var d = el.dataset, a = acaoEst(), t;
+  if (el.hasAttribute("data-dados-livre")) { campoOp("livre", { ligado: !!el.checked }).then(renderAcaoUI); return true; }
   if (el.hasAttribute("data-rolador")) { campoOp("rolador", { id: el.value }).then(renderAcaoUI); return true; }
   if (d.acao === "cenario") {
     var id = el.value.indexOf("e:") === 0 ? parseInt(el.value.slice(2), 10) : 0, ce = id ? acharEnvio(id) : null;
