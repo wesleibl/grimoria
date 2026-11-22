@@ -3743,6 +3743,11 @@ function itemDoCatalogo(id) {
   if (!r) catalogoPadrao().forEach(function (i) { if (i.id === id) r = i; });
   return r;
 }
+function itemPorNome(nome) {
+  var n = String(nome || "").trim().toLowerCase(), r = null;
+  listaItens().forEach(function (i) { if (!r && String(i.nome || "").trim().toLowerCase() === n) r = i; });
+  return r;
+}
 function d20De(pct) { return pct >= 100 ? "sempre" : "d20 ≥ " + Math.max(2, 21 - Math.round(pct / 5)); }
 function dropsHTML(m) {
   var l = DROPS[m.nome];
@@ -3750,14 +3755,15 @@ function dropsHTML(m) {
   var podeDar = (jogs || []).length > 0;
   var h = '<div class="drops"><p class="pj-rotulo">' + ic("tesouro") + "Possíveis drops</p><ul>";
   l.forEach(function (d) {
-    var it = d.id ? itemDoCatalogo(d.id) : null;
+    var it = d.id ? itemDoCatalogo(d.id) : itemPorNome(d.txt);
     if (d.id && !it) return;
     var nome = it ? it.nome : d.txt;
     h += "<li><span><b>" + esc(nome) + "</b>" + (it && it.raridade !== "comum" ? ' <span class="tag leg">' + esc(it.raridade) + "</span>" : "") +
       (it && it.fase && !itemNaFase(it) ? ' <span class="tag role" title="Pensado para uma fase mais adiantada">adiantado</span>' : "") +
       ((it && (receitaIngrediente(it) || (/ingrediente|material/i.test(it.efeito || "") && it.desc)) || (!it && receitaIngrediente(d.txt))) ? '<small class="drop-receita">Ingrediente · ' + esc(it ? (receitaIngrediente(it) || it.desc) : receitaIngrediente(d.txt)) + '</small>' : "") +
       '</span> <small>' + d.pct + "% · " + d20De(d.pct) + "</small>" +
-      (it && podeDar ? ' <button type="button" class="mini" data-dropdar="' + esc(d.id) + '">Dar</button>' : "") + "</li>";
+      (it && podeDar ? ' <button type="button" class="mini" data-dropdar="' + esc(it.id) + '">Dar</button>' : "") +
+      (!it ? ' <button type="button" class="mini" data-dropadd="' + esc(d.txt) + '" title="Cria este item na lista de itens, para depois entregar aos jogadores">+ Itens</button>' : "") + "</li>";
   });
   return h + "</ul>" + (podeDar ? dropSeletorHTML() : "") + "</div>";
 }
@@ -3783,6 +3789,15 @@ function cabeNaCarga(jog, item) {
   return window.confirm((jog.personagem || jog.nome || "O jogador") + " não consegue carregar " + item.nome + " sem sobrecarga: ficaria com " + pesoTxt(novo) + " de " + pesoTxt(cap) + " e perderia " + Math.ceil((novo - cap) / 5) + " de deslocamento (−1 a cada 5 kg acima).\n\nEntregar mesmo assim?");
 }
 function acoesDrops(b) {
+  if (b.dataset.dropadd) {
+    var txt = b.dataset.dropadd;
+    if (!itemPorNome(txt)) {
+      listaItens().unshift({ id: itemIdNovo(), origem: "custom", cat: "outro", nome: txt, raridade: "comum", fase: "", efeito: "", desc: "", mestre: "", sinergia: [], peso: 0, valor: 0 });
+      salvarItens();
+    }
+    renderizar();
+    return true;
+  }
   var id = b.dataset.dropdar;
   if (!id) return false;
   var it = itemDoCatalogo(id), jog = achaJog(dropAlvo);
